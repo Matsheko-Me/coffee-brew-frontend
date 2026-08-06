@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Coffee Brew Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-gray-50">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const API_URL = "https://coffee-brew-api.onrender.com";
+
+    function App() {
+      const [brews, setBrews] = React.useState([]);
+      const [form, setForm] = React.useState({ coffeeName: "", method: "Pour Over", coffeeGrams: "", waterGrams: "", notes: "" });
+      const [editingId, setEditingId] = React.useState(null);
+      const [filter, setFilter] = React.useState("");
+
+      React.useEffect(() => { fetchBrews(); }, []);
+
+      const fetchBrews = async () => {
+        const res = await fetch(`${API_URL}/api/brews`);
+        const data = await res.json();
+        setBrews(Array.isArray(data) ? data : []);
+      };
+
+      const handleSubmit = async (e) => {
+        e.preventDefault();
+        const method = editingId ? "PUT" : "POST";
+        const url = editingId ? `${API_URL}/api/brews/${editingId}` : `${API_URL}/api/brews`;
+        
+        await fetch(url, {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...form, coffeeGrams: parseFloat(form.coffeeGrams), waterGrams: parseFloat(form.waterGrams) })
+        });
+        
+        setForm({ coffeeName: "", method: "Pour Over", coffeeGrams: "", waterGrams: "", notes: "" });
+        setEditingId(null);
+        fetchBrews();
+      };
+
+      const handleDelete = async (id) => {
+        await fetch(`${API_URL}/api/brews/${id}`, { method: "DELETE" });
+        fetchBrews();
+      };
+
+      const handleEdit = (brew) => {
+        setForm(brew);
+        setEditingId(brew.id);
+      };
+
+      const filteredBrews = brews.filter(b => b.method.toLowerCase().includes(filter.toLowerCase()));
+
+      return (
+        <div className="min-h-screen p-4">
+          <div className="max-w-4xl mx-auto">
+            <h1 className="text-3xl font-bold mb-2">☕ Coffee Brew Tracker</h1>
+            <p className="text-gray-600 mb-4">Brews: {brews.length}</p>
+
+            <form onSubmit={handleSubmit} className="bg-white p-4 rounded-lg shadow mb-6">
+              <h2 className="font-bold mb-3">{editingId ? "Edit Brew" : "Add New Brew"}</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <input placeholder="Coffee Name" value={form.coffeeName} onChange={e => setForm({...form, coffeeName: e.target.value})} className="border p-2 rounded" required />
+                <select value={form.method} onChange={e => setForm({...form, method: e.target.value})} className="border p-2 rounded">
+                  <option>Pour Over</option><option>French Press</option><option>Espresso</option><option>Cold Brew</option>
+                </select>
+                <input type="number" step="0.1" placeholder="Coffee Grams" value={form.coffeeGrams} onChange={e => setForm({...form, coffeeGrams: e.target.value})} className="border p-2 rounded" required />
+                <input type="number" step="0.1" placeholder="Water Grams" value={form.waterGrams} onChange={e => setForm({...form, waterGrams: e.target.value})} className="border p-2 rounded" required />
+              </div>
+              <textarea placeholder="Notes" value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} className="border p-2 rounded w-full mt-3" />
+              <button className="bg-blue-500 text-white px-4 py-2 rounded mt-3 hover:bg-blue-600">{editingId ? "Update" : "Add"} Brew</button>
+            </form>
+
+            <input placeholder="Filter by method..." value={filter} onChange={e => setFilter(e.target.value)} className="border p-2 rounded w-full mb-4" />
+
+            <div className="grid gap-3">
+              {filteredBrews.map(brew => (
+                <div key={brew.id} className="bg-white p-4 rounded-lg shadow flex justify-between items-center">
+                  <div>
+                    <h3 className="font-bold text-lg">{brew.coffeeName}</h3>
+                    <p className="text-gray-700">{brew.method} - {brew.coffeeGrams}g / {brew.waterGrams}g</p>
+                    <p className="text-sm text-gray-500">{brew.notes}</p>
+                  </div>
+                  <div>
+                    <button onClick={() => handleEdit(brew)} className="text-blue-500 mr-3 font-semibold">Edit</button>
+                    <button onClick={() => handleDelete(brew.id)} className="text-red-500 font-semibold">Delete</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.render(<App />, document.getElementById('root'));
+  </script>
+</body>
+</html>
