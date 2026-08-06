@@ -1,58 +1,56 @@
-const express = require('express');
-const { PrismaClient } = require('@prisma/client');
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Coffee Brew Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-gray-50">
+  <div id="root"></div>
 
-const prisma = new PrismaClient();
-const app = express();
-const PORT = process.env.PORT || 10000;
+  <script type="text/babel">
+    const API_URL = "https://w-api.onrender.com/api/brews";
 
-// CORS FIX - ALLOWS YOUR VERCEL FRONTEND TO CONNECT
-app.use((req, res, next) => {
-  res.header('Access-Control-Allow-Origin', '*');
-  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.header('Access-Control-Allow-Headers', 'Content-Type');
-  if (req.method === 'OPTIONS') {
-    return res.sendStatus(200);
-  }
-  next();
-});
+    function App() {
+      const [brews, setBrews] = React.useState([]);
+      const [form, setForm] = React.useState({ name: '', brewMethod: '', bean: '', notes: '' });
 
-app.use(express.json());
+      React.useEffect(() => {
+        fetch(API_URL).then(res => res.json()).then(data => setBrews(data));
+      }, []);
 
-// TEST ROUTE
-app.get('/', (req, res) => {
-  res.send('Coffee Brew API is running');
-});
+      const handleAddBrew = async (e) => {
+        e.preventDefault();
+        await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...form, bean: Number(form.bean) })
+        });
+        const res = await fetch(API_URL);
+        const data = await res.json();
+        setBrews(data);
+        setForm({ name: '', brewMethod: '', bean: '', notes: '' });
+      };
 
-// GET ALL BREWS
-app.get('/api/brews', async (req, res) => {
-  try {
-    const brews = await prisma.brew.findMany({
-      orderBy: { createdAt: 'desc' }
-    });
-    res.json(brews);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-// CREATE NEW BREW
-app.post('/api/brews', async (req, res) => {
-  try {
-    const { name, brewMethod, bean, notes } = req.body;
-    const brew = await prisma.brew.create({
-      data: {
-        name,
-        brewMethod,
-        bean: Number(bean),
-        notes,
-      },
-    });
-    res.status(201).json(brew);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+      return (
+        <div className="max-w-md mx-auto mt-10 p-6 bg-white rounded-lg shadow">
+          <h1 className="text-2xl font-bold mb-4">Coffee Brew Tracker</h1>
+          <p className="text-lg mb-4">Brews: {brews.length}</p>
+          <form onSubmit={handleAddBrew} className="space-y-3">
+            <input name="name" value={form.name} onChange={e => setForm({...form, name: e.target.value})} placeholder="Coffee Name" className="w-full border p-2 rounded" required />
+            <input name="brewMethod" value={form.brewMethod} onChange={e => setForm({...form, brewMethod: e.target.value})} placeholder="Brew Method" className="w-full border p-2 rounded" required />
+            <input name="bean" value={form.bean} onChange={e => setForm({...form, bean: e.target.value})} placeholder="Coffee Grams" type="number" className="w-full border p-2 rounded" required />
+            <input name="notes" value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} placeholder="Notes" className="w-full border p-2 rounded" />
+            <button className="w-full bg-black text-white p-2 rounded">Add Brew</button>
+          </form>
+        </div>
+      );
+    }
+    ReactDOM.render(<App />, document.getElementById('root'));
+  </script>
+</body>
+</html>
